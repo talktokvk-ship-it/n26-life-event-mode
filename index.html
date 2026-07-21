@@ -225,6 +225,13 @@
     border-color: var(--mint); background: var(--mint-wash);
     box-shadow: 0 0 0 3px rgba(0,230,184,0.15);
   }
+  .event-card.disabled {
+    opacity: 0.42; cursor: not-allowed; position: relative;
+  }
+  .event-card.disabled::after {
+    content: "Already active"; position:absolute; bottom:8px; left:0; right:0;
+    font-size: 9.5px; font-weight: 700; color: var(--slate-soft); text-transform:uppercase; letter-spacing:.04em;
+  }
 
   .guide-card {
     background: var(--card); border-radius: var(--radius-md); padding: 16px 18px; margin: 18px 0;
@@ -395,7 +402,8 @@
       </div>
       <p class="bal-label">Available balance</p>
       <p class="bal-amt" id="mainBalance">€2,340.50</p>
-      <p class="iban">DE89 3704 0044 0532 0130 00</p>
+      <p class="iban" id="mainBalanceWarn" style="display:none; color:var(--red); font-family:inherit; font-weight:600;">⚠ Running low — below €50</p>
+      <p class="iban" id="ibanText">DE89 3704 0044 0532 0130 00</p>
     </div>
 
     <div class="content">
@@ -488,7 +496,7 @@
         <label class="flabel">Monthly debit amount</label>
         <div class="input-wrap">
           <span class="eur-prefix">€</span>
-          <input type="number" class="with-prefix" id="monthlyAmt" placeholder="200" oninput="validatePlan()">
+          <input type="number" class="with-prefix" id="monthlyAmt" placeholder="200" min="0" max="5000" step="1" oninput="validatePlan()">
         </div>
       </div>
 
@@ -514,7 +522,7 @@
         <label class="flabel">Total amount planned</label>
         <div class="input-wrap">
           <span class="eur-prefix">€</span>
-          <input type="number" class="with-prefix" id="targetAmt" placeholder="1000" oninput="validatePlan()">
+          <input type="number" class="with-prefix" id="targetAmt" placeholder="1000" min="0" max="50000" step="1" oninput="validatePlan()">
         </div>
       </div>
 
@@ -589,7 +597,7 @@
       <div class="panel"><div class="chip-wrap" id="detailChips"></div></div>
 
       <div class="action-row">
-        <button class="btn btn-secondary" onclick="simulateDebit()">Simulate debit</button>
+        <button class="btn btn-secondary" id="simDebitBtn" onclick="simulateDebit()">Simulate debit</button>
         <button class="btn btn-secondary" onclick="simulateSpend()">Simulate spend</button>
       </div>
 
@@ -673,6 +681,7 @@ function go(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   document.getElementById(id).scrollTop = 0;
+  if (id === 'screen-pick-event') refreshEventPickerState();
 }
 
 function showToast(msg) {
@@ -686,7 +695,28 @@ function showToast(msg) {
 /* ============================================================
    STEP 1 — PICK EVENT
    ============================================================ */
+function eventAlreadyUsed(ev) {
+  return state.spaces.some(s => s.event === ev);
+}
+
+function refreshEventPickerState() {
+  ['moving','pregnancy'].forEach(ev => {
+    const card = document.getElementById('pick-' + ev);
+    const used = eventAlreadyUsed(ev);
+    card.classList.toggle('disabled', used);
+    if (used && state.selectedEvent === ev) {
+      state.selectedEvent = null;
+      document.getElementById('guidancePreview').style.display = 'none';
+      document.getElementById('continueBtn').disabled = true;
+    }
+  });
+}
+
 function selectEvent(ev) {
+  if (eventAlreadyUsed(ev)) {
+    showToast(`You already have a ${EVENT_META[ev].label} Space — delete it first to create a new one`);
+    return;
+  }
   state.selectedEvent = ev;
   document.getElementById('pick-moving').classList.toggle('selected', ev==='moving');
   document.getElementById('pick-pregnancy').classList.toggle('selected', ev==='pregnancy');
@@ -726,34 +756,97 @@ function enterCreateScreen() {
 }
 document.getElementById('continueBtn').addEventListener('click', enterCreateScreen);
 
+const MIN_MONTHLY = 10;
+const MAX_MONTHLY = 5000;
+const MIN_TARGET = 50;
+const MAX_TARGET = 50000;
+
 function validatePlan() {
   const monthly = Number(document.getElementById('monthlyAmt').value) || 0;
   const target = Number(document.getElementById('targetAmt').value) || 0;
   const projected = monthly * state.duration;
-  const warn = document.getElementById('planWarning');
+  const warnBox = document.getElementById('planWarning');
   const createBtn = document.getElementById('createBtn');
-  if (target > 0 && monthly > 0 && projected < target) {
-    warn.style.display = 'flex';
+
+  let message = null;
+
+  if (monthly > 0 && monthly < MIN_MONTHLY) {
+    message = `Monthly amount is too small to be useful — try at least ${fmtInt(MIN_MONTHLY)}.`;
+  } else if (monthly > MAX_MONTHLY) {
+    message = `Monthly amount looks unusually high — double check it's correct.`;
+  } else if (target > 0 && target < MIN_TARGET) {
+    message = `Your target is too small to be a meaningful goal — try at least ${fmtInt(MIN_TARGET)}.`;
+  } else if (target > MAX_TARGET) {
+    message = `That target is very high for a Life Event Space — double check it's correct.`;
+  } else if (target > 0 && monthly > 0 && projected < target) {
+    message = `Your monthly plan doesn't reach your target within ${state.duration} months (${fmtInt(projected)} total). Increase the monthly amount or duration to stay on track.`;
+  } else if (target > 0 && monthly > 0 && monthly > target) {
+    message = `Your monthly debit (${fmtInt(monthly)}) is larger than your entire target (${fmtInt(target)}) — you'd hit your goal in month one. Consider lowering the monthly amount or raising the target.`;
+  }
+
+  if (message) {
+    warnBox.querySelector('span').textContent = message;
+    warnBox.style.display = 'flex';
     createBtn.disabled = true;
     createBtn.style.opacity = '0.5';
   } else {
-    warn.style.display = 'none';
+    warnBox.style.display = 'none';
     createBtn.disabled = false;
     createBtn.style.opacity = '1';
   }
 }
 
 function createSpace() {
-  const name = document.getElementById('spaceName').value.trim() || 'Life Event Space';
-  const monthly = Number(document.getElementById('monthlyAmt').value) || 0;
-  const target = Number(document.getElementById('targetAmt').value) || 0;
+  // Never trust only the live input-listener state — re-validate fully on submit.
+  if (!state.selectedEvent) {
+    showToast('Select a life event first');
+    go('screen-pick-event');
+    return;
+  }
+  if (eventAlreadyUsed(state.selectedEvent)) {
+    showToast(`You already have a ${EVENT_META[state.selectedEvent].label} Space active`);
+    go('screen-home');
+    return;
+  }
 
-  if (monthly <= 0 || target <= 0) {
+  let name = document.getElementById('spaceName').value.trim().slice(0, 40) || 'Life Event Space';
+  if (state.spaces.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+    name = `${name} (${EVENT_META[state.selectedEvent].label})`;
+  }
+  const monthlyRaw = Number(document.getElementById('monthlyAmt').value);
+  const targetRaw = Number(document.getElementById('targetAmt').value);
+
+  if (!Number.isFinite(monthlyRaw) || !Number.isFinite(targetRaw) || monthlyRaw <= 0 || targetRaw <= 0) {
     showToast('Enter a monthly amount and target to continue');
+    return;
+  }
+
+  // Round to whole euros — this is a debit amount, not a spot price; avoids float drift in balance math.
+  const monthly = Math.round(monthlyRaw);
+  const target = Math.round(targetRaw);
+
+  if (monthly < MIN_MONTHLY) {
+    showToast(`Monthly amount must be at least ${fmtInt(MIN_MONTHLY)}`);
+    return;
+  }
+  if (monthly > MAX_MONTHLY) {
+    showToast(`Monthly amount can't exceed ${fmtInt(MAX_MONTHLY)}`);
+    return;
+  }
+  if (target < MIN_TARGET) {
+    showToast(`Target must be at least ${fmtInt(MIN_TARGET)}`);
+    return;
+  }
+  if (target > MAX_TARGET) {
+    showToast(`Target can't exceed ${fmtInt(MAX_TARGET)}`);
     return;
   }
   if (monthly * state.duration < target) {
     showToast("Plan doesn't reach target — adjust amount or duration");
+    return;
+  }
+  if (monthly > target) {
+    showToast("Monthly debit can't be larger than the target itself");
     return;
   }
 
@@ -789,8 +882,23 @@ function createSpace() {
    ============================================================ */
 function renderHome() {
   document.getElementById('mainBalance').textContent = fmt(state.mainBalance);
+  const lowBalance = state.mainBalance < 50;
+  document.getElementById('mainBalanceWarn').style.display = lowBalance ? 'block' : 'none';
+  document.getElementById('ibanText').style.display = lowBalance ? 'none' : 'block';
   const wrap = document.getElementById('lifeEventSpaces');
   const section = document.getElementById('lifeEventSection');
+
+  const bothUsed = eventAlreadyUsed('moving') && eventAlreadyUsed('pregnancy');
+  const nudge = document.getElementById('homeNudge');
+  if (bothUsed) {
+    nudge.querySelector('h3').textContent = 'Both life events are covered';
+    nudge.querySelector('p').textContent = 'You have an active Space for both Moving and Pregnancy — the two life events supported in v1.';
+    nudge.querySelector('.btn').style.display = 'none';
+  } else {
+    nudge.querySelector('h3').textContent = "Life's about to get expensive";
+    nudge.querySelector('p').textContent = 'Moving to a new city or expecting a baby? Set up a Life Event Space before the costs arrive — not after.';
+    nudge.querySelector('.btn').style.display = 'flex';
+  }
 
   if (state.spaces.length === 0) {
     section.style.display = 'none';
@@ -929,6 +1037,10 @@ function renderNotifs() {
    SPACE DETAIL
    ============================================================ */
 function openDetail(id) {
+  if (!id || !state.spaces.some(s => s.id === id)) {
+    showToast('This Space no longer exists');
+    return;
+  }
   state.activeSpaceId = id;
   renderDetail(id);
   go('screen-detail');
@@ -964,6 +1076,12 @@ function renderDetail(id) {
   }
 
   document.getElementById('detailChips').innerHTML = GUIDANCE[sp.event].map(g => `<span class="chip">${g.ic} ${g.label}</span>`).join('');
+
+  const simBtn = document.getElementById('simDebitBtn');
+  const scheduleDone = sp.monthsElapsed >= sp.duration;
+  simBtn.textContent = scheduleDone ? 'Schedule complete' : 'Simulate debit';
+  simBtn.disabled = scheduleDone;
+  simBtn.style.opacity = scheduleDone ? '0.45' : '1';
 }
 
 /* ============================================================
@@ -984,17 +1102,21 @@ function confirmDelete() {
 
   state.mainBalance += sp.balance;
   const swept = sp.balance;
+  const deletedName = sp.name;
+
+  // Drop notifications tied to this Space — tapping a dead reference should never be possible.
+  state.notifications = state.notifications.filter(n => n.spaceId !== sp.id);
   state.spaces = state.spaces.filter(s => s.id !== sp.id);
 
   state.notifications.unshift({
     type:'debit',
-    title:`${sp.name} deleted`,
-    body:`Life Event Mode Space "${sp.name}" is deleted and ${fmtInt(swept)} saved till date is moved to your Main Account.`,
+    title:`${deletedName} deleted`,
+    body:`Life Event Mode Space "${deletedName}" is deleted and ${fmtInt(swept)} saved till date is moved to your Main Account.`,
     time:'Just now',
     spaceId: null,
   });
 
-  showToast(`${sp.name} deleted — ${fmtInt(swept)} moved to Main account`);
+  showToast(`${deletedName} deleted — ${fmtInt(swept)} moved to Main account`);
   renderHome();
   go('screen-home');
 }
