@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N26 — Life Event Mode</title>
+<style>
+  :root {
+    --navy: #1A2744;
+    --navy-deep: #0f1830;
+    --teal: #00C9A7;
+    --teal-dim: #00A388;
+    --ink: #1c2333;
+    --sub: #6b7590;
+    --line: #E9ECF2;
+    --paper: #F4F6F9;
+    --amber: #C77D22;
+    --amber-bg: #FBF3E7;
+    --red: #D64545;
+    --red-bg: #FCEAEA;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:#0c1220; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Calibri, Helvetica, Arial, sans-serif;
+    display:flex; align-items:flex-start; justify-content:center;
+    padding: 28px 12px;
+    color: var(--ink);
+  }
+  .phone {
+    width: 400px;
+    max-width: 100%;
+    background: var(--paper);
+    border-radius: 34px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,0.6);
+    border: 6px solid #111726;
+    position: relative;
+  }
+  .statusbar {
+    background: var(--navy);
+    color:#fff;
+    font-size: 12px;
+    padding: 10px 20px 6px;
+    display:flex; justify-content:space-between;
+    font-weight:600;
+  }
+  .screen {
+    min-height: 700px;
+    display:none;
+    flex-direction:column;
+    animation: fade .25s ease;
+  }
+  .screen.active { display:flex; }
+  @keyframes fade { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  /* ---- top bar patterns ---- */
+  .topbar {
+    background: var(--navy);
+    color:#fff;
+    padding: 6px 20px 22px;
+  }
+  .topbar .nav-row { display:flex; align-items:center; gap:10px; margin-bottom: 14px; }
+  .back-btn {
+    background: rgba(255,255,255,0.1);
+    border:none; color:#fff; width:32px; height:32px; border-radius:50%;
+    font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.18); }
+  .topbar h1 { font-size:17px; margin:0; font-weight:700; }
+  .greeting { font-size: 13px; color:#aab4cc; margin: 0 0 2px; }
+  .balance-label { font-size:12px; color:#aab4cc; margin: 14px 0 2px; }
+  .balance-amt { font-size: 30px; font-weight:800; margin:0; }
+  .iban { font-size: 11px; color:#7f8cab; margin-top:4px; font-family: monospace; }
+
+  .content { padding: 18px 18px 90px; flex:1; overflow-y:auto; }
+
+  /* ---- nudge card ---- */
+  .nudge {
+    background: linear-gradient(135deg, var(--navy) 0%, #223055 100%);
+    color:#fff; border-radius:18px; padding:20px; margin-bottom:22px;
+    position:relative; overflow:hidden;
+  }
+  .nudge-tag {
+    display:inline-flex; align-items:center; gap:6px;
+    background: rgba(0,201,167,0.18); color: var(--teal);
+    font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px;
+    text-transform:uppercase; letter-spacing:.04em; margin-bottom:10px;
+  }
+  .nudge h3 { margin:0 0 8px; font-size:17px; }
+  .nudge p { margin:0 0 16px; font-size:13.5px; color:#c3ccdf; line-height:1.5; }
+  .btn-teal {
+    background: var(--teal); color:#0c1220; border:none; font-weight:700;
+    padding: 12px 18px; border-radius: 12px; font-size:14px; cursor:pointer; width:100%;
+  }
+  .btn-teal:hover { background:#0adcb6; }
+  .btn-teal:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-ghost {
+    background:#fff; border:1.5px solid var(--line); color:var(--ink); font-weight:700;
+    padding:12px 18px; border-radius:12px; font-size:14px; cursor:pointer; width:100%;
+  }
+  .btn-ghost:hover { border-color: var(--teal); color: var(--teal-dim); }
+
+  .section-label {
+    font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    color: var(--sub); margin: 22px 0 10px;
+  }
+  .section-label:first-child { margin-top:0; }
+
+  .space-card {
+    background:#fff; border:1px solid var(--line); border-radius:16px;
+    padding:16px; display:flex; align-items:center; gap:14px; margin-bottom:10px;
+    cursor:pointer; transition: box-shadow .15s;
+  }
+  .space-card:hover { box-shadow: 0 6px 18px -10px rgba(26,39,68,.25); }
+  .space-card.life-event { border: 1.5px solid rgba(0,201,167,0.35); background: #F5FDFB; }
+  .icon-badge {
+    width:44px; height:44px; border-radius:12px; background:#eef1f6;
+    display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;
+  }
+  .life-event .icon-badge { background: rgba(0,201,167,0.15); }
+  .space-info { flex:1; min-width:0; }
+  .space-info .name { font-weight:700; font-size:14.5px; margin:0 0 2px; }
+  .space-info .sub { font-size:12px; color:var(--sub); margin:0; }
+  .space-amt { text-align:right; flex-shrink:0; }
+  .space-amt .val { font-weight:800; font-size:15px; }
+  .space-amt .of { font-size:11px; color:var(--sub); }
+  .progress-track { height:5px; background:#e7ebf2; border-radius:99px; margin-top:8px; overflow:hidden; }
+  .progress-fill { height:100%; background: var(--teal); border-radius:99px; }
+
+  .empty-state { text-align:center; padding: 40px 20px; color:var(--sub); font-size:13.5px; }
+
+  /* ---- bottom nav ---- */
+  .bottomnav {
+    position:absolute; bottom:0; left:0; right:0;
+    background:#fff; border-top:1px solid var(--line);
+    display:flex; padding: 10px 6px 14px;
+  }
+  .navitem {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    font-size:10.5px; color:var(--sub); cursor:pointer; padding:4px;
+  }
+  .navitem.active { color: var(--teal-dim); font-weight:700; }
+  .navitem .ic { font-size:18px; }
+
+  /* ---- forms ---- */
+  .event-pick-row { display:flex; gap:10px; margin-bottom:8px; }
+  .event-pick {
+    flex:1; border:1.5px solid var(--line); border-radius:14px; padding:16px 10px;
+    text-align:center; cursor:pointer; background:#fff;
+  }
+  .event-pick .ic { font-size:26px; display:block; margin-bottom:6px; }
+  .event-pick .lbl { font-weight:700; font-size:13px; }
+  .event-pick .sub { font-size:11px; color:var(--sub); }
+  .event-pick.selected { border-color: var(--teal); background: #F5FDFB; box-shadow: 0 0 0 1px var(--teal); }
+
+  .guidance-panel {
+    background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin: 14px 0;
+  }
+  .guidance-panel .g-title { font-size:12.5px; font-weight:700; color:var(--sub); margin-bottom:10px; }
+  .guidance-item { display:flex; gap:10px; font-size:13px; padding:7px 0; border-top:1px solid #f1f3f7; }
+  .guidance-item:first-of-type { border-top:none; }
+
+  label.field-label { display:block; font-size:12.5px; font-weight:700; color:var(--sub); margin: 16px 0 6px; }
+  input[type=text], input[type=number] {
+    width:100%; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px;
+    font-size:14.5px; font-family:inherit; color:var(--ink); background:#fff;
+  }
+  input:focus { outline:none; border-color: var(--teal); }
+  select {
+    width:100%; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px;
+    font-size:14.5px; font-family:inherit; background:#fff; color:var(--ink);
+  }
+  .pill-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .pill {
+    border:1.5px solid var(--line); background:#fff; border-radius:999px;
+    padding:9px 14px; font-size:13px; cursor:pointer; font-weight:600;
+  }
+  .pill.selected { background: var(--navy); color:#fff; border-color:var(--navy); }
+
+  .warn-box {
+    background: var(--amber-bg); border:1px solid #EFD9B8; color:#8a5a19;
+    border-radius:12px; padding:12px 14px; font-size:12.5px; margin-top:14px; display:flex; gap:8px;
+  }
+  .error-box {
+    background: var(--red-bg); border:1px solid #f2c6c6; color:#a53434;
+    border-radius:12px; padding:12px 14px; font-size:12.5px; margin-top:14px; display:flex; gap:8px;
+  }
+
+  /* ---- confirmation ---- */
+  .confirm-hero { text-align:center; padding: 30px 10px 10px; }
+  .confirm-check {
+    width:64px; height:64px; border-radius:50%; background: var(--teal);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 18px; font-size:28px; color:#fff;
+  }
+  .confirm-hero h2 { margin:0 0 8px; font-size:19px; }
+  .confirm-hero p { margin:0; color:var(--sub); font-size:13.5px; }
+  .summary-box { background:#fff; border:1px solid var(--line); border-radius:14px; margin-top:20px; overflow:hidden; }
+  .summary-row { display:flex; justify-content:space-between; padding:12px 16px; font-size:13.5px; border-top:1px solid #f1f3f7; }
+  .summary-row:first-child { border-top:none; }
+  .summary-row .k { color:var(--sub); }
+  .summary-row .v { font-weight:700; }
+
+  /* ---- notifications ---- */
+  .notif {
+    background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px;
+    display:flex; gap:12px; cursor:pointer;
+  }
+  .notif .nic { width:32px; height:32px; border-radius:9px; background: var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; flex-shrink:0; }
+  .notif.alert .nic { background: var(--amber); }
+  .notif .ntop { display:flex; justify-content:space-between; margin-bottom:3px; }
+  .notif .nfrom { font-size:11.5px; color:var(--sub); font-weight:600; }
+  .notif .ntime { font-size:11px; color:#a6afc2; }
+  .notif .ntitle { font-weight:700; font-size:13.5px; margin-bottom:3px; }
+  .notif .nbody { font-size:12.5px; color:var(--sub); line-height:1.5; }
+
+  /* ---- space detail ---- */
+  .stat-grid { display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin: 16px 0; }
+  .stat-box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .stat-box .sv { font-size:19px; font-weight:800; }
+  .stat-box .sl { font-size:11px; color:var(--sub); margin-top:2px; }
+  .big-progress { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px 18px 20px; margin-top:6px; }
+  .big-progress .bp-top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .big-progress .bp-amt { font-size:22px; font-weight:800; }
+  .big-progress .bp-goal { font-size:12.5px; color:var(--sub); }
+  .track-lg { height:9px; background:#e7ebf2; border-radius:99px; overflow:hidden; }
+  .track-lg .fill { height:100%; background: linear-gradient(90deg, var(--teal-dim), var(--teal)); border-radius:99px; transition: width .5s ease; }
+  .bp-meta { display:flex; justify-content:space-between; font-size:11.5px; color:var(--sub); margin-top:8px; }
+
+  .alert-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-top:1px solid #f1f3f7; font-size:13px; }
+  .alert-row:first-of-type { border-top:none; }
+  .alert-row .am { font-weight:700; color: var(--red); }
+  .alert-row .mn { font-weight:600; }
+  .alert-row .mt { font-size:11px; color:var(--sub); }
+
+  .chip-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { background:#eef1f6; border-radius:999px; padding:7px 12px; font-size:12px; font-weight:600; }
+
+  .danger-link { color: var(--red); text-align:center; font-size:13px; font-weight:700; margin-top:22px; cursor:pointer; display:block; }
+
+  .modal-overlay {
+    position:absolute; inset:0; background:rgba(15,20,40,0.55);
+    display:none; align-items:flex-end; justify-content:center; z-index:50; border-radius:28px;
+  }
+  .modal-overlay.active { display:flex; }
+  .modal-sheet {
+    background:#fff; width:100%; border-radius:22px 22px 0 0; padding:24px 22px 28px;
+    animation: slideup .25s ease;
+  }
+  @keyframes slideup { from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+  .modal-sheet h3 { margin:0 0 10px; font-size:16.5px; }
+  .modal-sheet p { margin:0 0 20px; font-size:13.5px; color:var(--sub); line-height:1.55; }
+  .modal-actions { display:flex; gap:10px; }
+  .modal-actions .btn-ghost, .modal-actions .btn-teal { flex:1; }
+
+  .toast {
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    background: var(--navy); color:#fff; padding:11px 18px; border-radius:12px;
+    font-size:12.5px; font-weight:600; z-index:60; box-shadow:0 10px 24px -8px rgba(0,0,0,.4);
+    display:flex; align-items:center; gap:8px; white-space:nowrap; opacity:0; pointer-events:none;
+    transition: opacity .25s, transform .25s;
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(4px); }
+
+  a.prd-link {
+    display:block; text-align:center; color:var(--teal-dim); font-size:12px; font-weight:700;
+    text-decoration:none; padding: 16px 0 4px;
+  }
+
+  ::-webkit-scrollbar { width:0; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>N26</span></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- ============ HOME ============ -->
+  <div class="screen active" id="screen-home">
+    <div class="topbar">
+      <p class="greeting">Good morning</p>
+      <h1>Venkata Krishna</h1>
+      <p class="balance-label">Available balance</p>
+      <p class="balance-amt" id="mainBalance">€2,340.50</p>
+      <p class="iban">DE89 3704 0044 0532 0130 00</p>
+    </div>
+    <div class="content">
+      <div class="nudge" id="homeNudge">
+        <div class="nudge-tag">✦ New for you</div>
+        <h3>Life's about to get expensive</h3>
+        <p>Moving to a new city or expecting a baby? Set up a Life Event Space before the costs arrive — not after.</p>
+        <button class="btn-teal" onclick="go('screen-pick-event')">Set up Life Event Space</button>
+      </div>
+
+      <div id="lifeEventSection">
+        <div class="section-label">Life event spaces</div>
+        <div id="lifeEventSpaces"></div>
+      </div>
+
+      <div class="section-label">Other spaces</div>
+      <div class="space-card">
+        <div class="icon-badge">✈️</div>
+        <div class="space-info"><p class="name">Vacation fund</p><p class="sub">Manual deposits</p></div>
+        <div class="space-amt"><div class="val">€450</div></div>
+      </div>
+      <div class="space-card">
+        <div class="icon-badge">📱</div>
+        <div class="space-info"><p class="name">New phone</p><p class="sub">Manual deposits</p></div>
+        <div class="space-amt"><div class="val">€180</div></div>
+      </div>
+
+      <a class="prd-link" href="prd.html">📄 View the PRD behind this prototype →</a>
+    </div>
+    <div class="bottomnav">
+      <div class="navitem active"><span class="ic">🏠</span>Home</div>
+      <div class="navitem"><span class="ic">💳</span>Cards</div>
+      <div class="navitem" onclick="go('screen-pick-event')"><span class="ic">➕</span>Spaces</div>
+      <div class="navitem" onclick="renderNotifs(); go('screen-notifs')"><span class="ic">📊</span>Stats</div>
+      <div class="navitem"><span class="ic">👤</span>Profile</div>
+    </div>
+  </div>
+
+  <!-- ============ PICK EVENT ============ -->
+  <div class="screen" id="screen-pick-event">
+    <div class="topbar">
+      <div class="nav-row">
+        <button class="back-btn" onclick="go('screen-home')">←</button>
+        <h1>New Life Event Space</h1>
+      </div>
+    </div>
+    <div class="content">
+      <div class="section-label">Your life event</div>
+      <div class="event-pick-row">
+        <div class="event-pick" id="pick-moving" onclick="selectEvent('moving')">
+          <span class="ic">🏙️</span>
+          <div class="lbl">New city</div>
+          <div class="sub">Relocation</div>
+        </div>
+        <div class="event-pick" id="pick-pregnancy" onclick="selectEvent('pregnancy')">
+          <span class="ic">🍼</span>
+          <div class="lbl">Pregnancy</div>
+          <div class="sub">Baby prep</div>
+        </div>
+      </div>
+
+      <div class="guidance-panel" id="guidancePreview" style="display:none;">
+        <div class="g-title">Typical first costs to plan for</div>
+        <div id="guidanceList"></div>
+      </div>
+
+      <button class="btn-teal" style="margin-top:20px;" id="continueBtn" disabled onclick="go('screen-create-space')">Continue</button>
+    </div>
+  </div>
+
+  <!-- ============ CREATE SPACE ============ -->
+  <div class="screen" id="screen-create-space">
+    <div class="topbar">
+      <div class="nav-row">
+        <button class="back-btn" onclick="go('screen-pick-event')">←</button>
+        <h1>Space details</h1>
+      </div>
+    </div>
+    <div class="content">
+      <div class="guidance-panel" id="guidancePreview2">
+        <div class="g-title">Typical first costs to plan for</div>
+        <div id="guidanceList2"></div>
+      </div>
+
+      <label class="field-label">Space name</label>
+      <input type="text" id="spaceName" placeholder="e.g. Berlin Move">
+
+      <label class="field-label">Monthly debit amount (€)</label>
+      <input type="number" id="monthlyAmt" placeholder="200" oninput="validatePlan()">
+
+      <label class="field-label">Duration</label>
+      <div class="pill-row" id="durationPills">
+        <div class="pill" data-v="3" onclick="pickPill(this,'duration')">3 months</div>
+        <div class="pill selected" data-v="5" onclick="pickPill(this,'duration')">5 months</div>
+        <div class="pill" data-v="6" onclick="pickPill(this,'duration')">6 months</div>
+        <div class="pill" data-v="12" onclick="pickPill(this,'duration')">12 months</div>
+      </div>
+
+      <label class="field-label">Debit timing</label>
+      <div class="pill-row" id="timingPills">
+        <div class="pill selected" data-v="1" onclick="pickPill(this,'timing')">1 week after salary</div>
+        <div class="pill" data-v="2" onclick="pickPill(this,'timing')">2 weeks after salary</div>
+      </div>
+
+      <label class="field-label">Total amount planned (€)</label>
+      <input type="number" id="targetAmt" placeholder="1000" oninput="validatePlan()">
+
+      <div class="warn-box" id="planWarning" style="display:none;">
+        ⚠️ <span>Your monthly plan doesn't reach your target within the selected duration. Increase the monthly amount or duration to stay on track.</span>
+      </div>
+
+      <button class="btn-teal" style="margin-top:22px;" id="createBtn" onclick="createSpace()">Create Life Event Space</button>
+    </div>
+  </div>
+
+  <!-- ============ CONFIRMATION ============ -->
+  <div class="screen" id="screen-confirm">
+    <div class="topbar">
+      <div class="nav-row">
+        <button class="back-btn" onclick="go('screen-home')">←</button>
+        <h1>Space created</h1>
+      </div>
+    </div>
+    <div class="content">
+      <div class="confirm-hero">
+        <div class="confirm-check">✓</div>
+        <h2 id="confirmName">Berlin Move is live</h2>
+        <p id="confirmSub">€200 will be automatically moved 1 week after each salary credit. You'll get a push notification every time.</p>
+      </div>
+      <div class="summary-box" id="summaryBox"></div>
+      <button class="btn-ghost" style="margin-top:20px;" onclick="renderNotifs(); go('screen-notifs')">See notifications →</button>
+      <button class="btn-teal" style="margin-top:10px;" onclick="go('screen-home')">Back to home</button>
+    </div>
+  </div>
+
+  <!-- ============ NOTIFICATIONS ============ -->
+  <div class="screen" id="screen-notifs">
+    <div class="topbar">
+      <div class="nav-row">
+        <button class="back-btn" onclick="go('screen-home')">←</button>
+        <h1>Notifications</h1>
+      </div>
+    </div>
+    <div class="content">
+      <div class="section-label">Push notifications from Life Event Mode</div>
+      <div id="notifList"></div>
+    </div>
+  </div>
+
+  <!-- ============ SPACE DETAIL ============ -->
+  <div class="screen" id="screen-detail">
+    <div class="topbar">
+      <div class="nav-row">
+        <button class="back-btn" onclick="go('screen-home')">←</button>
+        <h1 id="detailTitle">Berlin Move</h1>
+      </div>
+    </div>
+    <div class="content">
+      <div class="big-progress">
+        <div class="bp-top">
+          <span class="bp-amt" id="detailBal">€300.00</span>
+          <span class="bp-goal" id="detailGoal">of €1,000 goal</span>
+        </div>
+        <div class="track-lg"><div class="fill" id="detailFill" style="width:30%"></div></div>
+        <div class="bp-meta"><span id="detailPct">30% complete</span><span id="detailDay">Day 0 of 60</span></div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box"><div class="sv" id="statMonthly">€200</div><div class="sl">Monthly debit</div></div>
+        <div class="stat-box"><div class="sv" id="statRemaining">4</div><div class="sl">Months remaining</div></div>
+        <div class="stat-box"><div class="sv" id="statToSave">€700</div><div class="sl">Still to save</div></div>
+        <div class="stat-box"><div class="sv" id="statDay60">25 days</div><div class="sl">To day 60 goal</div></div>
+      </div>
+
+      <div class="section-label">Spend alerts (≥€100)</div>
+      <div class="big-progress" id="alertsBox" style="padding:14px 16px;">
+        <div id="alertsList"></div>
+      </div>
+
+      <div class="section-label">Guidance</div>
+      <div class="big-progress" style="padding:14px 16px;">
+        <div class="chip-row" id="detailChips"></div>
+      </div>
+
+      <button class="btn-teal" style="margin-top:20px;" onclick="simulateDebit()">Simulate next debit</button>
+      <button class="btn-ghost" style="margin-top:10px;" onclick="simulateSpend()">Simulate ≥€100 spend</button>
+
+      <span class="danger-link" onclick="openDeleteModal()">Delete this Space</span>
+      <a class="prd-link" href="prd.html">View the PRD behind this feature →</a>
+    </div>
+  </div>
+
+  <!-- ---- Modals ---- -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-sheet">
+      <h3>Delete Life Event Space?</h3>
+      <p id="deleteText">Are you sure you want to delete this Space? It currently holds €300. This can't be undone — the balance will move to your Main account.</p>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal('deleteModal')">Cancel</button>
+        <button class="btn-teal" style="background:var(--red); color:#fff;" onclick="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="fallbackModal">
+    <div class="modal-sheet">
+      <h3>Salary not detected yet</h3>
+      <p id="fallbackText">Your Life Event Mode Space can't add funds from your Salary account this cycle. Can the amount be debited from your Main account instead?</p>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal('fallbackModal')">Not now</button>
+        <button class="btn-teal" onclick="confirmFallback()">Debit Main account</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+const GUIDANCE = {
+  moving: [
+    { ic:'🏠', label:'Kaution (security deposit)', detail:"usually 2–3 months' rent" },
+    { ic:'📻', label:'Rundfunkbeitrag', detail:'€18.36/month, due immediately' },
+    { ic:'❤️', label:'Health insurance gap', detail:'first payment often upfront' },
+    { ic:'📶', label:'Internet setup', detail:'€30–€50 activation fee' },
+  ],
+  pregnancy: [
+    { ic:'🩺', label:'Doctor visits', detail:'copays and specialist consults' },
+    { ic:'💊', label:'Medicines & vitamins', detail:'ongoing monthly cost' },
+    { ic:'🧪', label:'Tests & screenings', detail:'several rounds through term' },
+    { ic:'👶', label:'Clothes & accessories', detail:'early-stage baby essentials' },
+  ]
+};
+
+const EVENT_META = {
+  moving: { icon:'🏙️', label:'New city', sub:'Relocation' },
+  pregnancy: { icon:'🍼', label:'Pregnancy', sub:'Baby prep' }
+};
+
+let state = {
+  mainBalance: 2340.50,
+  selectedEvent: null,
+  duration: 5,
+  timing: 1,
+  spaces: [],        // {id,name,event,monthly,target,duration,timing,balance,day,alerts:[]}
+  notifications: [], // {type:'debit'|'alert', title, body, time, alert?}
+  activeSpaceId: null,
+  pendingDelete: null,
+};
+
+function fmt(n) {
+  return '€' + Number(n).toLocaleString('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtInt(n) {
+  return '€' + Math.round(n).toLocaleString('de-DE');
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById(id).scrollTop = 0;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ============================================================
+   STEP 1 — PICK EVENT
+   ============================================================ */
+function selectEvent(ev) {
+  state.selectedEvent = ev;
+  document.getElementById('pick-moving').classList.toggle('selected', ev==='moving');
+  document.getElementById('pick-pregnancy').classList.toggle('selected', ev==='pregnancy');
+
+  const panel = document.getElementById('guidancePreview');
+  panel.style.display = 'block';
+  document.getElementById('guidanceList').innerHTML = GUIDANCE[ev].map(g => `
+    <div class="guidance-item"><span>${g.ic}</span><div><strong>${g.label}</strong> — ${g.detail}</div></div>
+  `).join('');
+
+  document.getElementById('continueBtn').disabled = false;
+}
+
+/* ============================================================
+   STEP 2 — CREATE SPACE
+   ============================================================ */
+function pickPill(el, group) {
+  const row = el.parentElement;
+  [...row.children].forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  if (group === 'duration') state.duration = Number(el.dataset.v);
+  if (group === 'timing') state.timing = Number(el.dataset.v);
+  validatePlan();
+}
+
+function enterCreateScreen() {
+  const g = GUIDANCE[state.selectedEvent];
+  document.getElementById('guidanceList2').innerHTML = g.map(x => `
+    <div class="guidance-item"><span>${x.ic}</span><div><strong>${x.label}</strong> — ${x.detail}</div></div>
+  `).join('');
+  const defaultName = state.selectedEvent === 'moving' ? 'Berlin Move' : 'Baby Fund';
+  document.getElementById('spaceName').value = defaultName;
+  document.getElementById('monthlyAmt').value = '';
+  document.getElementById('targetAmt').value = '';
+  document.getElementById('planWarning').style.display = 'none';
+}
+document.getElementById('continueBtn').addEventListener('click', enterCreateScreen);
+
+function validatePlan() {
+  const monthly = Number(document.getElementById('monthlyAmt').value) || 0;
+  const target = Number(document.getElementById('targetAmt').value) || 0;
+  const projected = monthly * state.duration;
+  const warn = document.getElementById('planWarning');
+  const createBtn = document.getElementById('createBtn');
+  if (target > 0 && monthly > 0 && projected < target) {
+    warn.style.display = 'flex';
+    createBtn.disabled = true;
+    createBtn.style.opacity = '0.5';
+  } else {
+    warn.style.display = 'none';
+    createBtn.disabled = false;
+    createBtn.style.opacity = '1';
+  }
+}
+
+function createSpace() {
+  const name = document.getElementById('spaceName').value.trim() || 'Life Event Space';
+  const monthly = Number(document.getElementById('monthlyAmt').value) || 0;
+  const target = Number(document.getElementById('targetAmt').value) || 0;
+
+  if (monthly <= 0 || target <= 0) {
+    showToast('Enter a monthly amount and target to continue');
+    return;
+  }
+  if (monthly * state.duration < target) {
+    showToast("Plan doesn't reach target — adjust amount or duration");
+    return;
+  }
+
+  const space = {
+    id: 'sp_' + Date.now(),
+    name,
+    event: state.selectedEvent,
+    monthly,
+    target,
+    duration: state.duration,
+    timing: state.timing,
+    balance: 0,
+    day: 0,
+    monthsElapsed: 0,
+    alerts: [],
+  };
+  state.spaces.push(space);
+  state.activeSpaceId = space.id;
+
+  // Initial debit fires immediately for demo purposes (simulating "1st cycle already happened")
+  processDebit(space, true);
+
+  document.getElementById('confirmName').textContent = `${name} is live`;
+  document.getElementById('confirmSub').textContent =
+    `${fmtInt(monthly)} will be automatically moved ${space.timing} week${space.timing>1?'s':''} after each salary credit. You'll get a push notification every time.`;
+
+  document.getElementById('summaryBox').innerHTML = `
+    <div class="summary-row"><span class="k">Life event</span><span class="v">${EVENT_META[space.event].icon} ${EVENT_META[space.event].label}</span></div>
+    <div class="summary-row"><span class="k">Monthly debit</span><span class="v">${fmtInt(monthly)}</span></div>
+    <div class="summary-row"><span class="k">Duration</span><span class="v">${space.duration} months</span></div>
+    <div class="summary-row"><span class="k">Debit timing</span><span class="v">${space.timing} week${space.timing>1?'s':''} post salary</span></div>
+    <div class="summary-row"><span class="k">Target</span><span class="v">${fmtInt(target)}</span></div>
+  `;
+
+  renderHome();
+  go('screen-confirm');
+}
+
+/* ============================================================
+   HOME RENDER
+   ============================================================ */
+function renderHome() {
+  document.getElementById('mainBalance').textContent = fmt(state.mainBalance);
+  const wrap = document.getElementById('lifeEventSpaces');
+  const section = document.getElementById('lifeEventSection');
+
+  if (state.spaces.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+
+  wrap.innerHTML = state.spaces.map(sp => {
+    const pct = Math.min(100, Math.round((sp.balance / sp.target) * 100));
+    const meta = EVENT_META[sp.event];
+    return `
+      <div class="space-card life-event" onclick="openDetail('${sp.id}')">
+        <div class="icon-badge">${meta.icon}</div>
+        <div class="space-info">
+          <p class="name">${sp.name}</p>
+          <p class="sub">Auto-debit · ${sp.timing} week${sp.timing>1?'s':''} after salary</p>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="space-amt">
+          <div class="val">${fmtInt(sp.balance)}</div>
+          <div class="of">of ${fmtInt(sp.target)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ============================================================
+   DEBIT / SPEND SIMULATION
+   ============================================================ */
+function processDebit(space, silent) {
+  // salary detection simulation: 90% chance salary is "in", else fallback flow
+  const salaryDetected = Math.random() > 0.12;
+
+  if (!salaryDetected) {
+    // P1: fallback debit with consent
+    state.pendingFallbackSpaceId = space.id;
+    document.getElementById('fallbackText').textContent =
+      `Your Life Event Mode Space "${space.name}" can't add funds from your Salary account this cycle. Can ${fmtInt(space.monthly)} be debited from your Main account instead?`;
+    openModal('fallbackModal');
+    return;
+  }
+
+  applyDebit(space, space.monthly, 'Salary Account');
+  if (!silent) renderHome();
+}
+
+function applyDebit(space, amount, source) {
+  space.balance += amount;
+  space.day += 30;
+  space.monthsElapsed += 1;
+
+  const notif = {
+    type: 'debit',
+    title: `${fmtInt(amount)} moved to ${space.name} ${EVENT_META[space.event].icon}`,
+    body: `Your monthly Life Event debit has been processed from your ${source}. Space balance: ${fmtInt(space.balance)}. You're ${Math.min(100, Math.round((space.balance/space.target)*100))}% toward your ${fmtInt(space.target)} goal.`,
+    time: 'Just now',
+    spaceId: space.id,
+  };
+  state.notifications.unshift(notif);
+  showToast(`${fmtInt(amount)} moved to ${space.name}`);
+}
+
+function confirmFallback() {
+  const space = state.spaces.find(s => s.id === state.pendingFallbackSpaceId);
+  closeModal('fallbackModal');
+  if (!space) return;
+
+  if (state.mainBalance >= space.monthly) {
+    state.mainBalance -= space.monthly;
+    applyDebit(space, space.monthly, 'Main account');
+    showToast(`${fmtInt(space.monthly)} added to ${space.name} from Main account`);
+  } else {
+    showToast(`Not enough funds in Main account — we'll try again next cycle`);
+  }
+  renderHome();
+  if (document.getElementById('screen-detail').classList.contains('active')) renderDetail(space.id);
+}
+
+function simulateDebit() {
+  const space = state.spaces.find(s => s.id === state.activeSpaceId);
+  if (!space) return;
+  if (space.monthsElapsed >= space.duration) {
+    showToast('This Space has completed its full debit schedule');
+    return;
+  }
+  processDebit(space, false);
+  setTimeout(() => renderDetail(space.id), 50);
+}
+
+function simulateSpend() {
+  const space = state.spaces.find(s => s.id === state.activeSpaceId);
+  if (!space) return;
+  const merchants = [
+    { name:'IKEA Berlin', cat:'Furniture & home' },
+    { name:'Vodafone DE', cat:'Internet setup' },
+    { name:'DM Drogerie', cat:'Baby essentials' },
+    { name:'Media Markt', cat:'Electronics' },
+  ];
+  const m = merchants[Math.floor(Math.random()*merchants.length)];
+  const amt = Math.floor(100 + Math.random()*150);
+
+  space.alerts.unshift({ amount: amt, merchant: m.name, cat: m.cat, time: 'Just now' });
+
+  state.notifications.unshift({
+    type:'alert',
+    title:`Large spend detected — ${fmtInt(amt)}`,
+    body:`${fmtInt(amt)} at ${m.name}. This is above your €100 alert threshold. Check your ${space.name} space.`,
+    time:'Just now',
+    spaceId: space.id,
+  });
+
+  showToast(`Spend alert: ${fmtInt(amt)} at ${m.name}`);
+  renderDetail(space.id);
+}
+
+/* ============================================================
+   NOTIFICATIONS
+   ============================================================ */
+function renderNotifs() {
+  const list = document.getElementById('notifList');
+  if (state.notifications.length === 0) {
+    list.innerHTML = `<div class="empty-state">No notifications yet. Create a Life Event Space and simulate a debit to see one here.</div>`;
+    return;
+  }
+  list.innerHTML = state.notifications.map(n => `
+    <div class="notif ${n.type==='alert'?'alert':''}" onclick="openDetail('${n.spaceId}')">
+      <div class="nic">N</div>
+      <div style="flex:1;">
+        <div class="ntop"><span class="nfrom">N26</span><span class="ntime">${n.time}</span></div>
+        <div class="ntitle">${n.title}</div>
+        <div class="nbody">${n.body}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ============================================================
+   SPACE DETAIL
+   ============================================================ */
+function openDetail(id) {
+  state.activeSpaceId = id;
+  renderDetail(id);
+  go('screen-detail');
+}
+
+function renderDetail(id) {
+  const sp = state.spaces.find(s => s.id === id);
+  if (!sp) return;
+
+  document.getElementById('detailTitle').textContent = sp.name;
+  document.getElementById('detailBal').textContent = fmt(sp.balance);
+  document.getElementById('detailGoal').textContent = `of ${fmtInt(sp.target)} goal`;
+  const pct = Math.min(100, Math.round((sp.balance/sp.target)*100));
+  document.getElementById('detailFill').style.width = pct + '%';
+  document.getElementById('detailPct').textContent = `${pct}% complete`;
+  document.getElementById('detailDay').textContent = `Day ${Math.min(sp.day,60)} of 60`;
+
+  document.getElementById('statMonthly').textContent = fmtInt(sp.monthly);
+  document.getElementById('statRemaining').textContent = Math.max(0, sp.duration - sp.monthsElapsed);
+  document.getElementById('statToSave').textContent = fmtInt(Math.max(0, sp.target - sp.balance));
+  document.getElementById('statDay60').textContent = sp.day >= 60 ? 'Reached' : `${60 - sp.day} days`;
+
+  const alertsList = document.getElementById('alertsList');
+  if (sp.alerts.length === 0) {
+    alertsList.innerHTML = `<div class="empty-state" style="padding:14px 0;">No spend alerts yet</div>`;
+  } else {
+    alertsList.innerHTML = sp.alerts.map(a => `
+      <div class="alert-row">
+        <div><span class="mn">${a.merchant}</span><div class="mt">${a.time} · ${a.cat}</div></div>
+        <div class="am">${fmtInt(a.amount)}</div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('detailChips').innerHTML = GUIDANCE[sp.event].map(g => `<span class="chip">${g.ic} ${g.label}</span>`).join('');
+}
+
+/* ============================================================
+   DELETE FLOW (P2)
+   ============================================================ */
+function openDeleteModal() {
+  const sp = state.spaces.find(s => s.id === state.activeSpaceId);
+  if (!sp) return;
+  document.getElementById('deleteText').textContent =
+    `Are you sure you want to delete the Life Event Mode Space "${sp.name}"? Space currently has ${fmtInt(sp.balance)}.`;
+  openModal('deleteModal');
+}
+
+function confirmDelete() {
+  const sp = state.spaces.find(s => s.id === state.activeSpaceId);
+  closeModal('deleteModal');
+  if (!sp) return;
+
+  state.mainBalance += sp.balance;
+  const swept = sp.balance;
+  state.spaces = state.spaces.filter(s => s.id !== sp.id);
+
+  state.notifications.unshift({
+    type:'debit',
+    title:`${sp.name} deleted`,
+    body:`Life Event Mode Space "${sp.name}" is deleted and ${fmtInt(swept)} saved till date is moved to your Main Account.`,
+    time:'Just now',
+    spaceId: null,
+  });
+
+  showToast(`${sp.name} deleted — ${fmtInt(swept)} moved to Main account`);
+  renderHome();
+  go('screen-home');
+}
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+/* init */
+renderHome();
+</script>
+
+</body>
+</html>
