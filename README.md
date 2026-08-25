@@ -2,7 +2,7 @@ Life Event Mode — Contextual Banking Concept 🏡👶
 
 An unofficial product concept exploring contextual banking triggered by major life events, built as an interactive prototype in the visual style of N26.
 
-🔗 Live prototype: talktokvk-ship-it.github.io/n26-life-event-mode 📄 Full PRD (all 7 sections): View the PRD
+🔗 Live prototype: https://kvk-agile.github.io/n26-life-event-mode/ 📄 Full PRD (all 7 sections): View the PRD
 
 ⚠️ Note: This is an independent concept exploration built for my own product-thinking practice and portfolio. It is not affiliated with, endorsed by, or built using any internal N26 materials — it's a design/PRD exercise using N26's public app as visual inspiration.
 
